@@ -39,10 +39,24 @@
     return (b.t || 0) > (a.t || 0) ? b : a;
   }
 
+  // A reset must survive sync: drop whatever the other side has from before it.
+  function since(S, at) {
+    if ((S.reset || 0) >= at) return S;
+    const out = empty();
+    for (const key of ["items", "essays", "exams"])
+      for (const [id, v] of Object.entries(S[key])) if ((v.t || 0) > at) out[key][id] = v;
+    for (const key of ["days", "done"])
+      for (const [id, v] of Object.entries(S[key])) if (v > at) out[key][id] = v; // best scores are small numbers, so they go too
+    for (const key of ["run", "last"]) if (S[key] && S[key].t > at) out[key] = S[key];
+    return out;
+  }
+
   // Per item, the newest change wins. Neither input is modified.
   function merge(a, b) {
     const out = empty();
     a = Object.assign(empty(), a); b = Object.assign(empty(), b);
+    const at = Math.max(a.reset || 0, b.reset || 0);
+    if (at) { a = since(a, at); b = since(b, at); out.reset = at; }
     for (const key of ["items", "essays", "exams"]) {
       for (const id of new Set([...Object.keys(a[key]), ...Object.keys(b[key])]))
         out[key][id] = newest(a[key][id], b[key][id]);
